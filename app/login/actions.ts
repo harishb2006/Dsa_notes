@@ -1,30 +1,33 @@
 "use server"
 
 import { redirect } from "next/navigation"
-import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
+import { authSiteOrigin } from "@/lib/supabase/auth-site"
 import { supabaseConfig } from "@/lib/supabase/config"
+import { localVaultConfigured } from "@/lib/supabase/local-config"
 
-export async function authenticate(_: string, form: FormData) {
-  const parsed = z.object({ email: z.email(), password: z.string().min(8).max(128) })
-    .safeParse({ email: String(form.get("email") ?? "").trim(), password: form.get("password") })
-  if (!parsed.success) return "Enter a valid email and a password with at least 8 characters."
+export async function signInWithGoogle(): Promise<string> {
+  if (localVaultConfigured) redirect("/sheet")
   if (!supabaseConfig) return "Connect your Supabase project first."
 
-  const db = await createClient()
-  if (form.get("intent") === "signup") {
-    const site = process.env.NEXT_PUBLIC_SITE_URL
-    const { data, error } = await db.auth.signUp({
-      ...parsed.data,
-      options: site ? { emailRedirectTo: new URL("/auth/confirm", site).toString() } : undefined,
+  const origin = authSiteOrigin()
+  if (!origin) return "Set NEXT_PUBLIC_SITE_URL to the app’s public HTTPS address."
+
+  let loginUrl: string
+  try {
+    const db = await createClient()
+    const { data, error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: new URL("/auth/confirm", origin).toString() },
     })
-    if (error) return error.message
-    if (!data.session) return "Check your email for a confirmation link, then sign in."
-  } else {
-    const { error } = await db.auth.signInWithPassword(parsed.data)
-    if (error) return error.message
+    if (error?.code === "provider_disabled") return "Google sign-in needs to be enabled in Supabase."
+    if (error || !data.url) return "Could not start Google sign-in. Please try again."
+    loginUrl = data.url
+  } catch {
+    return "Could not reach Supabase. Please try again."
   }
-  redirect("/")
+
+  redirect(loginUrl)
 }
 
 export async function signOut() {
