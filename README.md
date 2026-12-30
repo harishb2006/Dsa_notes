@@ -16,7 +16,15 @@ npm run dev
 
 Open [the Practice Sheet](http://localhost:3000/sheet). Local setup reuses the existing local account when there is exactly one, or creates a workspace owner on a fresh database. Personal mode binds the app to this computer. The server-only owner and Supabase secret stay in the ignored `.env.local` file. Keep this file and the existing Supabase project when restarting.
 
-The hosted setup uses Supabase sign-in and the public settings in `.env.example`. Apply the migrations and configure the hosted Auth Site URL and allowed confirmation redirect. The local secret belongs only in the local environment.
+## Hosted Google sign-in
+
+1. Link your hosted Supabase project with `npx supabase link --project-ref YOUR_PROJECT_REF` and apply migrations with `npx supabase db push --remote`.
+2. Import the GitHub branch into Vercel. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the hosted Supabase project. Set `NEXT_PUBLIC_SITE_URL` to the HTTPS origin people will open, such as `https://your-app.vercel.app`. Use that same origin when testing sign-in so the callback can read the session cookie.
+3. In Google Auth Platform, create a **Web application** OAuth client. Add the Vercel origin under **Authorized JavaScript origins**. Under **Authorized redirect URIs**, enter the callback URL shown by the Supabase Google provider, usually `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`. If the Google app is in Testing, add the Google accounts allowed to sign in as test users.
+4. In Supabase **Authentication → Providers → Google**, enable Google and enter the Google client ID and secret. In **Authentication → URL Configuration**, set the Site URL to the Vercel origin and allow `https://your-app.vercel.app/auth/confirm`.
+5. Deploy and open `/login`. **Continue with Google** opens the sheet after sign-in.
+
+The Google client secret belongs in the Supabase provider settings. Keep `.env.local` and `DSA_LOCAL_*` on your machine. The hosted database starts with its own records. Local notes and screenshots need a separate transfer. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 
 ## Saving your work
 
